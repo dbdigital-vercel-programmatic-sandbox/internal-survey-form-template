@@ -8,3 +8,8 @@
 - Use static imports in development and
 - In production do not use static imports, reference the same file as `https://<CDN_URL>/<VERCEL_URL>/<relative_path>`.
 - Do not implement a load-error fallback from the CDN URL
+
+## Analytics and event tracking
+
+- Send product analytics only through the webview bridge: call `triggerAnalyticsEvent({ event, properties })` from `bridge.tsx` , never store them on the database end and on the files.
+- Do not modify `bridge.tsx`. If a bridge method or property is missing, ask the user.
