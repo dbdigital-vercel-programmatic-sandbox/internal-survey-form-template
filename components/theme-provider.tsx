@@ -34,10 +34,18 @@ function isTypingTarget(target: EventTarget | null) {
   )
 }
 
+/**
+ * Dev-only light/dark toggle. Kept out of production webviews so a stray "d"
+ * keypress in a survey form cannot flip the theme.
+ */
 function ThemeHotkey() {
   const { resolvedTheme, setTheme } = useTheme()
 
   React.useEffect(() => {
+    if (process.env.NODE_ENV !== "development") {
+      return
+    }
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat) {
         return
