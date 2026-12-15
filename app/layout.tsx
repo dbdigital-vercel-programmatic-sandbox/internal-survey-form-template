@@ -2,9 +2,15 @@ import { Geist_Mono, Inter } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import { brand } from "@/lib/brand"
+import { brandFont } from "@/lib/fonts"
 import { cn } from "@/lib/utils"
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
+/**
+ * Inter is only the latin fallback of the channel font (numerals, latin text in
+ * Hindi copy). The channel family itself comes from `lib/fonts.ts`.
+ */
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
@@ -18,13 +24,15 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang={brand.lang}
+      data-brand={brand.id}
       suppressHydrationWarning
       className={cn(
         "antialiased",
         fontMono.variable,
         "font-sans",
-        inter.variable
+        inter.variable,
+        brandFont.variable
       )}
     >
       <body>

@@ -4,6 +4,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ---------------------------------------------------------------------------
+ * Design tokens
+ *
+ * Two layers:
+ * 1. shadcn/ui tokens (`--background`, `--primary`, …) that the components in
+ *    `components/ui` are built on.
+ * 2. Bhaskar design tokens (`--primary-color`, `--background-color-main`, …),
+ *    copied from `bhaskar-frontend` (`src/client/_variables.scss`,
+ *    `light-scheme.scss`, `dark-scheme.scss`) so survey UI matches the website
+ *    and native screens. Prefer these for new survey screens; they also expose
+ *    the channel accent as `--brand-accent` and are available as Tailwind
+ *    utilities (`bg-surface`, `text-ink`, `border-hairline`, `bg-brand-accent`,
+ *    `pt-navbar`, …).
+ *
+ * Dark mode is class driven (`next-themes`, `attribute="class"`,
+ * `enableSystem`), so the OS preference is resolved before first paint and no
+ * `prefers-color-scheme` duplicate of the dark palette is needed.
+ * ------------------------------------------------------------------------- */
+
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -37,6 +56,50 @@
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
     --sidebar-ring: oklch(0.708 0 0);
+
+    /* Channel accent — the only token that changes per channel. */
+    --brand-accent: #ff8400;
+
+    /* Bhaskar tokens: light palette */
+    --secondary-common-color: var(--brand-accent);
+    --error-color: #f44336;
+    --success-color: #8bc66f;
+    --black-color: #000000;
+    --white-color: #ffffff;
+    --black-white-color: #000000;
+    --white-black-color: #ffffff;
+
+    --primary-color: #2b2b2b;
+    --secondary-color: #808080;
+    --tertiary-color: #bebebe;
+    --border-color: #eaeaea;
+    --header-footer-color: #fafafa;
+    --link-color: #3564c9;
+    --overlay-border-shadow: #00000020;
+    --overlay-locked-shadow: rgba(255, 255, 255, 0);
+
+    --background-color-main: #ffffff;
+    --overlay-background-color: #ffffffe6;
+    --add-background-color: #f4f4f4;
+    --feeds-hover-background-color: #fafafa;
+    --section-separator-color: #dadada;
+
+    --text-color: #808080;
+    --foreground-color: #2b2b2b;
+
+    /* Typography & layout */
+    --font-weight-lighter: 300;
+    --font-weight-normal: 400;
+    --font-weight-bold: 600;
+    --font-weight-bolder: 600;
+    --navbar-height: 63px;
+
+    color-scheme: light;
+}
+
+/* Channel accent overrides (same values as bhaskar-frontend). */
+[data-brand="moneybhaskar"] {
+    --brand-accent: #3e9e3e;
 }
 
 .dark {
@@ -71,10 +134,42 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
+
+    /* Bhaskar tokens: dark palette */
+    --secondary-common-color: var(--brand-accent);
+    --error-color: #f44336;
+    --success-color: #8bc66f;
+    --black-color: #000000;
+    --white-color: #ffffff;
+    --black-white-color: #ffffff;
+    --white-black-color: #000000;
+
+    --primary-color: #e4e6eb;
+    --secondary-color: #929496;
+    --tertiary-color: #58595a;
+    --border-color: #353637;
+    --header-footer-color: #242526;
+    --link-color: #6db0ef;
+    --overlay-border-shadow: #ffffff20;
+    --overlay-locked-shadow: rgba(24, 25, 26, 0);
+
+    --background-color-main: #18191a;
+    --overlay-background-color: #000000cc;
+    --add-background-color: #353637;
+    --feeds-hover-background-color: #242526;
+    --section-separator-color: #454647;
+
+    --text-color: #929496;
+    --foreground-color: #e4e6eb;
+
+    color-scheme: dark;
 }
 
 @theme inline {
-    --font-sans: var(--font-sans);
+    /* Channel font first, then latin fallback (Inter), then system. */
+    --font-sans: var(--font-brand), var(--font-inter), ui-sans-serif, system-ui,
+        -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari",
+        "Noto Sans Gujarati", sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -113,6 +208,23 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+
+    /* Bhaskar tokens as utilities */
+    --color-brand-accent: var(--brand-accent);
+    --color-surface: var(--background-color-main);
+    --color-surface-raised: var(--add-background-color);
+    --color-surface-overlay: var(--overlay-background-color);
+    --color-ink: var(--primary-color);
+    --color-ink-muted: var(--secondary-color);
+    --color-ink-subtle: var(--tertiary-color);
+    --color-hairline: var(--border-color);
+    --color-navbar: var(--header-footer-color);
+    --color-link: var(--link-color);
+    --color-separator: var(--section-separator-color);
+    --color-feed-hover: var(--feeds-hover-background-color);
+    --color-success: var(--success-color);
+    --color-error: var(--error-color);
+    --spacing-navbar: var(--navbar-height);
 }
 
 @layer base {
