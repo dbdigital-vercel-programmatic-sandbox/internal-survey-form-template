@@ -11,9 +11,13 @@ import { setBridgeAuthToken } from "@/lib/bridge-fetch"
  */
 export function BridgeAuthGate({ children }: { children: ReactNode }) {
   const { getAppUserData } = useWebviewContext()
-  const [ready, setReady] = useState(false)
+  const isDevelopment = process.env.NODE_ENV === "development"
+  const [ready, setReady] = useState(isDevelopment)
 
   useEffect(() => {
+    // Local development renders immediately without loading a bridge token.
+    if (isDevelopment) return
+
     let cancelled = false
     const timeout = window.setTimeout(() => {
       if (cancelled) return
@@ -41,7 +45,7 @@ export function BridgeAuthGate({ children }: { children: ReactNode }) {
       cancelled = true
       window.clearTimeout(timeout)
     }
-  }, [getAppUserData])
+  }, [getAppUserData, isDevelopment])
 
   if (!ready) return null
   return <>{children}</>

@@ -22,6 +22,12 @@ const PRODUCTION_TOKEN_VALIDATION_URL =
 const VALIDATION_TIMEOUT_MS = 5000
 const MAX_TOKEN_LENGTH = 8192
 
+// Local `next dev` / `vercel dev` runs with NODE_ENV=development. Bridge auth
+// checks are skipped there; preview and production still validate tokens.
+function isDevelopmentEnvironment() {
+  return process.env.NODE_ENV === "development"
+}
+
 function isProductionDeployment() {
   // Vercel sets VERCEL_ENV to "production", "preview", or "development".
   // Preview/staging deployments validate against staging; local dev uses the
@@ -132,9 +138,7 @@ export function extractBridgeAuthToken(request: Request): string | null {
 export async function verifyBridgeAuthToken(
   token: string | null
 ): Promise<BridgeAuthUser | null> {
-  if (!token || token.length > MAX_TOKEN_LENGTH) return null
-
-  if (process.env.NODE_ENV === "development") {
+  if (isDevelopmentEnvironment()) {
     return {
       uid: "123",
       msisdn: "1234",
@@ -143,6 +147,8 @@ export async function verifyBridgeAuthToken(
       iat: 123,
     }
   }
+
+  if (!token || token.length > MAX_TOKEN_LENGTH) return null
 
   return validateWithGamesInteractive(token)
 }
