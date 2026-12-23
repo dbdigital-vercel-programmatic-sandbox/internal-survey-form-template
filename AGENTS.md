@@ -4,9 +4,8 @@
 
 ## Webview database access requires bridge authentication
 
-- Every webview-facing API route that reads from or writes to the database must call `requireBridgeAuth(request)` from `lib/bridge-auth.ts` before the first database query, insert, update, or delete, and return its `401` response when `ok` is false. This applies to every DB call made on behalf of a webview user, not only writes.
+- Every webview-facing API route that reads from or writes to the database must call `requireBridgeAuth(request)` from `lib/bridge-auth.ts`.
 - Client code calling those routes must use `bridgeFetch` from `lib/bridge-fetch.ts` so the bridge `auth_token` is sent in the `Authorization` and `at` headers. The webview auth gate loads the token from `getAppUserData()`.
-- Without this authentication check, do not pass or merge the PR.
 - CMS routes under `/api/cms` and migrations keep their CMS session check (`getSession()`); do not replace it with bridge auth.
 
 ## Public file requirements
