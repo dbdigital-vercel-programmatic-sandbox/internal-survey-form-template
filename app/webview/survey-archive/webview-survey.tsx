@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { usePullToRefreshDisabler, useWebviewContext } from "@/bridge"
+import { bridgeFetch, setBridgeAuthToken } from "@/lib/bridge-fetch"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -77,7 +78,7 @@ class RequestError extends Error {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await bridgeFetch(path, {
     ...init,
     cache: "no-store",
     headers: {
@@ -332,6 +333,11 @@ export function WebviewSurvey() {
 
       try {
         const appUserData = await getAppUserData()
+        setBridgeAuthToken(
+          typeof appUserData.auth_token === "string"
+            ? appUserData.auth_token
+            : null
+        )
         const appUser = appUserData.user
 
         if (!appUser?.is_signed_in || !appUser.unique_id) {

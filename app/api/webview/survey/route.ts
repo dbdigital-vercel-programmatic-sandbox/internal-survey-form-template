@@ -1,6 +1,7 @@
 import { desc, eq, or } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
+import { requireBridgeAuth } from "@/lib/bridge-auth"
 import { db } from "@/lib/db"
 import { surveyResponses } from "@/lib/db/schema"
 import { normalizePhoneNumber } from "@/lib/survey"
@@ -38,6 +39,9 @@ async function findExistingSubmission(userId: string, phoneNumber: string) {
 }
 
 export async function GET(request: Request) {
+  const auth = await requireBridgeAuth(request)
+  if (!auth.ok) return auth.response
+
   const url = new URL(request.url)
 
   if (url.searchParams.get("includeClosedState") === "true") {
@@ -67,7 +71,10 @@ export async function GET(request: Request) {
   return NextResponse.json({ submission })
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const auth = await requireBridgeAuth(request)
+  if (!auth.ok) return auth.response
+
   return NextResponse.json(
     {
       error: SURVEY_CLOSED_MESSAGE,
