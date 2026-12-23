@@ -15,16 +15,27 @@ export type BridgeAuthUser = {
   [key: string]: unknown
 }
 
-const DEFAULT_TOKEN_VALIDATION_URL =
+const STAGING_TOKEN_VALIDATION_URL =
+  "https://web-staging-bhaskar.bhaskarapi.com/games/webview/token/validate"
+const PRODUCTION_TOKEN_VALIDATION_URL =
   "https://www.bhaskar.com/games/webview/token/validate"
 const VALIDATION_TIMEOUT_MS = 5000
 const MAX_TOKEN_LENGTH = 8192
 
+function isProductionDeployment() {
+  // Vercel sets VERCEL_ENV to "production", "preview", or "development".
+  // Preview/staging deployments validate against staging; local dev uses the
+  // development bypass below, and non-Vercel builds fall back to NODE_ENV.
+  if (process.env.VERCEL_ENV) {
+    return process.env.VERCEL_ENV === "production"
+  }
+  return process.env.NODE_ENV === "production"
+}
+
 function getTokenValidationUrl() {
-  return (
-    process.env.GAMES_TOKEN_VALIDATION_URL?.trim() ||
-    DEFAULT_TOKEN_VALIDATION_URL
-  )
+  return isProductionDeployment()
+    ? PRODUCTION_TOKEN_VALIDATION_URL
+    : STAGING_TOKEN_VALIDATION_URL
 }
 
 function parseValidationResponse(payload: unknown): BridgeAuthUser | null {
