@@ -4,10 +4,7 @@ import { NextResponse } from "next/server"
 import { sql } from "drizzle-orm"
 import { migrate } from "drizzle-orm/neon-http/migrator"
 import { getDb } from "@/lib/db"
-import { getSession } from "@/lib/internal/auth-session"
-
-const UNAUTHORIZED = () =>
-  NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+import { authorizeMigrationRequest } from "@/lib/internal/migrations-auth"
 
 interface JournalEntry {
   tag: string
@@ -23,9 +20,9 @@ interface AppliedMigration {
 
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle")
 
-export async function GET() {
-  const session = await getSession()
-  if (!session) return UNAUTHORIZED()
+export async function GET(request: Request) {
+  const unauthorized = await authorizeMigrationRequest(request)
+  if (unauthorized) return unauthorized
 
   try {
     const journalPath = join(MIGRATIONS_DIR, "meta", "_journal.json")
@@ -77,9 +74,9 @@ export async function GET() {
   }
 }
 
-export async function POST() {
-  const session = await getSession()
-  if (!session) return UNAUTHORIZED()
+export async function POST(request: Request) {
+  const unauthorized = await authorizeMigrationRequest(request)
+  if (unauthorized) return unauthorized
 
   try {
     const db = getDb()

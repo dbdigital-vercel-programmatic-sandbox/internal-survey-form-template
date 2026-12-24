@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq, isNull } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
@@ -38,6 +38,7 @@ export async function GET() {
   const items = await db
     .select()
     .from(surveyResponses)
+    .where(isNull(surveyResponses.deletedAt))
     .orderBy(desc(surveyResponses.createdAt), desc(surveyResponses.id))
 
   return NextResponse.json({ items })
@@ -63,9 +64,17 @@ export async function DELETE(request: Request) {
     )
   }
 
+  // Soft delete only: the row stays in the table with deleted_at set and is
+  // left out of every CMS read and export.
   const deleted = await db
-    .delete(surveyResponses)
-    .where(eq(surveyResponses.phoneNumber, phoneNumber))
+    .update(surveyResponses)
+    .set({ deletedAt: new Date() })
+    .where(
+      and(
+        eq(surveyResponses.phoneNumber, phoneNumber),
+        isNull(surveyResponses.deletedAt)
+      )
+    )
     .returning({ id: surveyResponses.id })
 
   return NextResponse.json({ deletedCount: deleted.length })
