@@ -42,6 +42,8 @@ export const surveyResponses = pgTable("survey_responses", {
   nitishShouldStepDown: text("nitish_should_step_down").notNull(),
   nitishTenurePreference: text("nitish_tenure_preference").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  // Soft delete: a cleared response stays in the table and leaves every view.
+  deletedAt: timestamp("deleted_at"),
 })
 
 export type Post = typeof posts.$inferSelect

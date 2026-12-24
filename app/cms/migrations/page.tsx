@@ -1,8 +1,10 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -15,6 +17,7 @@ import {
   CheckCircle2Icon,
   CircleDotIcon,
   LoaderIcon,
+  LockIcon,
   PlayIcon,
   Undo2Icon,
   WandSparklesIcon,
@@ -41,6 +44,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export default function MigrationsPage() {
+  const [passwordInput, setPasswordInput] = useState("")
+  const [password, setPassword] = useState("")
   const [migrations, setMigrations] = useState<Migration[]>([])
   const [loading, setLoading] = useState(true)
   const [applying, setApplying] = useState(false)
@@ -49,28 +54,55 @@ export default function MigrationsPage() {
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
 
-  const fetchMigrations = useCallback(async (clearError = true) => {
-    try {
-      if (clearError) setError(null)
-      const data = await fetchJson<{
-        migrations: Migration[]
-        error: string | null
-      }>("/api/cms/migrations")
-      if (data.error) {
-        setError(data.error)
-      } else {
-        setMigrations(data.migrations)
+  const unlocked = password.length > 0
+
+  const authHeaders = useCallback(
+    (): Record<string, string> => ({ "x-migrations-password": password }),
+    [password]
+  )
+
+  const fetchMigrations = useCallback(
+    async (clearError = true) => {
+      try {
+        if (clearError) setError(null)
+        const data = await fetchJson<{
+          migrations: Migration[]
+          error: string | null
+        }>("/api/cms/migrations", { headers: authHeaders() })
+        if (data.error) {
+          setError(data.error)
+        } else {
+          setMigrations(data.migrations)
+        }
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setLoading(false)
       }
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    },
+    [authHeaders]
+  )
 
   useEffect(() => {
-    fetchMigrations()
-  }, [fetchMigrations])
+    if (unlocked) {
+      void fetchMigrations()
+    }
+  }, [unlocked, fetchMigrations])
+
+  function unlock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!passwordInput.trim()) return
+    setError(null)
+    setLoading(true)
+    setPassword(passwordInput)
+  }
+
+  function lock() {
+    setPassword("")
+    setPasswordInput("")
+    setMigrations([])
+    setError(null)
+  }
 
   const busy = applying || reverting || generating
 
@@ -82,7 +114,10 @@ export default function MigrationsPage() {
         success: boolean
         output: string | null
         error: string | null
-      }>("/api/cms/migrations/generate", { method: "POST" })
+      }>("/api/cms/migrations/generate", {
+        method: "POST",
+        headers: authHeaders(),
+      })
       if (data.error) {
         setError(data.error)
       }
@@ -101,7 +136,7 @@ export default function MigrationsPage() {
       const data = await fetchJson<{
         success: boolean
         error: string | null
-      }>("/api/cms/migrations", { method: "POST" })
+      }>("/api/cms/migrations", { method: "POST", headers: authHeaders() })
       if (data.error) {
         setError(data.error)
       }
@@ -120,7 +155,10 @@ export default function MigrationsPage() {
       const data = await fetchJson<{
         success: boolean
         error: string | null
-      }>("/api/cms/migrations/revert", { method: "POST" })
+      }>("/api/cms/migrations/revert", {
+        method: "POST",
+        headers: authHeaders(),
+      })
       if (data.error) {
         setError(data.error)
       }
@@ -130,6 +168,45 @@ export default function MigrationsPage() {
     } finally {
       setReverting(false)
     }
+  }
+
+  if (!unlocked) {
+    return (
+      <div className="mx-auto w-full max-w-md p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <LockIcon className="size-5" />
+              Database Migrations
+            </CardTitle>
+            <CardDescription>
+              Migrations are locked. Enter the project&apos;s{" "}
+              <code className="text-xs">MIGRATIONS_PASSWORD</code> to continue.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="flex flex-col gap-3" onSubmit={unlock}>
+              <Input
+                type="password"
+                value={passwordInput}
+                onChange={(event) => setPasswordInput(event.target.value)}
+                placeholder="Migrations password"
+                autoComplete="off"
+              />
+              <Button type="submit" disabled={!passwordInput.trim() || loading}>
+                {loading ? <LoaderIcon className="animate-spin" /> : null}
+                Unlock migrations
+              </Button>
+            </form>
+            {error ? (
+              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+                {error}
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   const pendingCount = migrations.filter((m) => !m.applied).length
@@ -145,6 +222,10 @@ export default function MigrationsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={lock} disabled={busy}>
+            <LockIcon />
+            Lock
+          </Button>
           <Button
             variant="outline"
             size="sm"

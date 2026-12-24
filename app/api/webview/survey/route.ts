@@ -1,70 +1,133 @@
-import { desc, eq, or } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
 import { surveyResponses } from "@/lib/db/schema"
+import { getAuthDecodeUrl } from "@/lib/internal/auth-backend"
 import { normalizePhoneNumber } from "@/lib/survey"
 
 export const dynamic = "force-dynamic"
 
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0, must-revalidate",
+} as const
+
 const SURVEY_CLOSED_MESSAGE =
   "दैनिक भास्कर एप के सर्वे में शामिल होने का समय खत्म हो चुका है।"
+
+type DecodedAuthToken = {
+  uid?: string
+  msisdn?: string | null
+}
 
 function databaseUnavailable() {
   return NextResponse.json(
     { error: "DATABASE_URL is not configured." },
-    { status: 503 }
+    { status: 503, headers: NO_STORE_HEADERS }
   )
 }
 
-function getRequiredString(value: unknown) {
-  return typeof value === "string" && value.trim() ? value.trim() : null
+function unauthorized(message = "Unauthorized.") {
+  return NextResponse.json(
+    { error: message },
+    { status: 401, headers: NO_STORE_HEADERS }
+  )
 }
 
-async function findExistingSubmission(userId: string, phoneNumber: string) {
+/**
+ * The bridge hands the webview the app's auth token. Only the web backend can
+ * verify and decode it, so the survey never trusts a client-sent user id or
+ * phone number.
+ */
+async function decodeAuthToken(token: string) {
+  let response: Response
+
+  try {
+    response = await fetch(getAuthDecodeUrl(), {
+      headers: { at: token, accept: "application/json" },
+      cache: "no-store",
+    })
+  } catch {
+    return { ok: false as const, status: 503 }
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    return { ok: false as const, status: 401 }
+  }
+
+  if (!response.ok) {
+    return { ok: false as const, status: 503 }
+  }
+
+  const decoded = (await response.json().catch(() => null)) as
+    | DecodedAuthToken
+    | null
+
+  if (!decoded) {
+    return { ok: false as const, status: 503 }
+  }
+
+  return { ok: true as const, decoded }
+}
+
+async function hasSubmitted(phoneNumber: string) {
   const [submission] = await db
-    .select()
+    .select({ id: surveyResponses.id })
     .from(surveyResponses)
     .where(
-      or(
-        eq(surveyResponses.userId, userId),
-        eq(surveyResponses.phoneNumber, phoneNumber)
+      and(
+        eq(surveyResponses.phoneNumber, phoneNumber),
+        isNull(surveyResponses.deletedAt)
       )
     )
-    .orderBy(desc(surveyResponses.createdAt), desc(surveyResponses.id))
     .limit(1)
 
-  return submission ?? null
+  return Boolean(submission)
 }
 
+/**
+ * Answers one question only: has the signed-in phone already responded?
+ * Nothing about the response itself is returned.
+ */
 export async function GET(request: Request) {
-  const url = new URL(request.url)
+  const token = request.headers.get("at")?.trim()
 
-  if (url.searchParams.get("includeClosedState") === "true") {
-    return NextResponse.json({
-      submission: null,
-      closed: true,
-      message: SURVEY_CLOSED_MESSAGE,
-    })
+  if (!token) {
+    return unauthorized()
   }
 
   if (!process.env.DATABASE_URL) {
     return databaseUnavailable()
   }
 
-  const userId = getRequiredString(url.searchParams.get("userId"))
-  const phoneNumber = normalizePhoneNumber(url.searchParams.get("phoneNumber"))
+  const result = await decodeAuthToken(token)
 
-  if (!userId || !phoneNumber) {
-    return NextResponse.json(
-      { error: "userId and phoneNumber are required." },
-      { status: 400 }
-    )
+  if (!result.ok) {
+    return result.status === 401
+      ? unauthorized()
+      : NextResponse.json(
+          { error: "Auth service unavailable." },
+          { status: 503, headers: NO_STORE_HEADERS }
+        )
   }
 
-  const submission = await findExistingSubmission(userId, phoneNumber)
+  const phoneNumber = normalizePhoneNumber(result.decoded.msisdn)
 
-  return NextResponse.json({ submission })
+  if (!phoneNumber) {
+    return unauthorized("The auth token has no phone number.")
+  }
+
+  try {
+    return NextResponse.json(
+      { submitted: await hasSubmitted(phoneNumber) },
+      { headers: NO_STORE_HEADERS }
+    )
+  } catch {
+    return NextResponse.json(
+      { error: "Could not check the survey response." },
+      { status: 500, headers: NO_STORE_HEADERS }
+    )
+  }
 }
 
 export async function POST() {
@@ -73,6 +136,6 @@ export async function POST() {
       error: SURVEY_CLOSED_MESSAGE,
       closed: true,
     },
-    { status: 410 }
+    { status: 410, headers: NO_STORE_HEADERS }
   )
 }

@@ -25,7 +25,6 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
-import type { SurveyResponse } from "@/lib/db/schema"
 import {
   CM_CASTE_OPTIONS,
   CM_FACE_OPTIONS,
@@ -36,14 +35,12 @@ import {
   SURVEY_DESCRIPTION,
   SURVEY_LABELS,
   SURVEY_TITLE,
-  normalizePhoneNumber,
 } from "@/lib/survey"
 import { cn } from "@/lib/utils"
 
 type WebviewUser = {
   id: string
   name: string
-  phoneNumber: string
 }
 
 type SurveyFormState = {
@@ -296,7 +293,8 @@ export function WebviewSurvey() {
   const { getAppUserData, triggerLogin, closeScreen, shareView } =
     useWebviewContext()
   const [user, setUser] = useState<WebviewUser | null>(null)
-  const [submission, setSubmission] = useState<SurveyResponse | null>(null)
+  const [authToken, setAuthToken] = useState<string | null>(null)
+  const [submitted, setSubmitted] = useState(false)
   const [submissionVariant, setSubmissionVariant] = useState<
     "submitted" | "already" | null
   >(null)
@@ -334,23 +332,17 @@ export function WebviewSurvey() {
         const appUserData = await getAppUserData()
         const appUser = appUserData.user
 
-        if (!appUser?.is_signed_in || !appUser.unique_id) {
+        if (
+          !appUser?.is_signed_in ||
+          !appUser.unique_id ||
+          !appUserData.auth_token
+        ) {
           if (!cancelled) {
             setUser(null)
-            setSubmission(null)
+            setAuthToken(null)
+            setSubmitted(false)
             setStatus("signed-out")
             setError(null)
-          }
-          return
-        }
-
-        const phoneNumber = normalizePhoneNumber(appUser.phone_number)
-
-        if (!phoneNumber) {
-          stopPolling()
-          if (!cancelled) {
-            setStatus("error")
-            setError("ऐप लॉगिन से मोबाइल नंबर नहीं मिल सका।")
           }
           return
         }
@@ -358,19 +350,23 @@ export function WebviewSurvey() {
         const nextUser = {
           id: appUser.unique_id,
           name: appUser.user_name || appUser.unique_id,
-          phoneNumber,
         }
+        const token = appUserData.auth_token
 
-        const data = await requestJson<{ submission: SurveyResponse | null }>(
-          `/api/webview/survey?userId=${encodeURIComponent(nextUser.id)}&phoneNumber=${encodeURIComponent(nextUser.phoneNumber)}`
+        // The token is verified and decoded by the server; the survey only
+        // learns whether this phone has already responded.
+        const data = await requestJson<{ submitted: boolean }>(
+          "/api/webview/survey",
+          { headers: { at: token } }
         )
 
         stopPolling()
 
         if (!cancelled) {
           setUser(nextUser)
-          setSubmission(data.submission)
-          setSubmissionVariant(data.submission ? "already" : null)
+          setAuthToken(token)
+          setSubmitted(data.submitted)
+          setSubmissionVariant(data.submitted ? "already" : null)
           setStatus("ready")
           setError(null)
         }
@@ -508,7 +504,7 @@ export function WebviewSurvey() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!user || isSubmitting) {
+    if (!user || !authToken || isSubmitting) {
       return
     }
 
@@ -528,37 +524,28 @@ export function WebviewSurvey() {
 
     void (async () => {
       try {
-        const data = await requestJson<{ submission: SurveyResponse }>(
-          "/api/webview/survey",
-          {
-            method: "POST",
-            body: JSON.stringify({
-              userId: user.id,
-              userName: user.name,
-              phoneNumber: user.phoneNumber,
-              cmFace,
-              cmCaste: formState.cmCaste,
-              cmQuality: formState.cmQuality,
-              nitishShouldStepDown: formState.nitishShouldStepDown,
-              nitishTenurePreference: formState.nitishTenurePreference,
-            }),
-          }
-        )
+        // The server reads the respondent's identity from the verified token.
+        await requestJson<{ submitted: boolean }>("/api/webview/survey", {
+          method: "POST",
+          headers: { at: authToken },
+          body: JSON.stringify({
+            cmFace,
+            cmCaste: formState.cmCaste,
+            cmQuality: formState.cmQuality,
+            nitishShouldStepDown: formState.nitishShouldStepDown,
+            nitishTenurePreference: formState.nitishTenurePreference,
+          }),
+        })
 
-        setSubmission(data.submission)
+        setSubmitted(true)
         setSubmissionVariant("submitted")
         setFormState(emptyFormState)
       } catch (err) {
         if (err instanceof RequestError && err.status === 409) {
-          const existing = (err.data as { submission?: SurveyResponse | null })
-            ?.submission
-
-          if (existing) {
-            setSubmission(existing)
-            setSubmissionVariant("already")
-            setError(null)
-            return
-          }
+          setSubmitted(true)
+          setSubmissionVariant("already")
+          setError(null)
+          return
         }
 
         setError(
@@ -570,7 +557,7 @@ export function WebviewSurvey() {
     })()
   }
 
-  if (status === "ready" && submission) {
+  if (status === "ready" && submitted) {
     return (
       <CompletionScreen
         variant={submissionVariant ?? "already"}
@@ -653,7 +640,7 @@ export function WebviewSurvey() {
             </Card>
           ) : null}
 
-          {status === "ready" && !submission ? (
+          {status === "ready" && !submitted ? (
             <form className="space-y-5" onSubmit={handleSubmit}>
               <QuestionCard title={SURVEY_LABELS.cmFace}>
                 <div className="space-y-1.5">

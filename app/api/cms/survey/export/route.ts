@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm"
+import { desc, isNull } from "drizzle-orm"
 import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
@@ -37,6 +37,7 @@ export async function GET() {
   const items = await db
     .select()
     .from(surveyResponses)
+    .where(isNull(surveyResponses.deletedAt))
     .orderBy(desc(surveyResponses.createdAt), desc(surveyResponses.id))
 
   const lines = [
