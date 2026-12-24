@@ -16,7 +16,8 @@
 
 ## Webview auth
 
-- Never trust a user id or phone number sent by the client. Send the app auth token from the bridge (`getAppUserData().auth_token`) in the `at` header; server routes decode it through the web backend (`WEB_BACKEND_URL/api/1.0/web-backend/auth/decode`) and use the decoded `msisdn`.
+- Never trust a user id or phone number sent by the client. Send the app auth token from the bridge (`getAppUserData().auth_token`) in the `at` header; server routes decode it through the web backend (`lib/internal/auth-backend.ts` → `/api/1.0/web-backend/auth/decode`) and use the decoded `msisdn`.
+- `AUTH_ENV=staging|production` picks the backend that checks the token (previews/development default to staging, production deployments to production); `WEB_BACKEND_URL` overrides both with an explicit URL.
 
 ## Analytics and event tracking
 

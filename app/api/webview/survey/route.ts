@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 
 import { db } from "@/lib/db"
 import { surveyResponses } from "@/lib/db/schema"
+import { getAuthDecodeUrl } from "@/lib/internal/auth-backend"
 import { normalizePhoneNumber } from "@/lib/survey"
 
 export const dynamic = "force-dynamic"
@@ -10,10 +11,6 @@ export const dynamic = "force-dynamic"
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0, must-revalidate",
 } as const
-
-const AUTH_DECODER_URL = `${(
-  process.env.WEB_BACKEND_URL ?? "https://prod.bhaskarapi.com"
-).replace(/\/$/, "")}/api/1.0/web-backend/auth/decode`
 
 const SURVEY_CLOSED_MESSAGE =
   "दैनिक भास्कर एप के सर्वे में शामिल होने का समय खत्म हो चुका है।"
@@ -46,7 +43,7 @@ async function decodeAuthToken(token: string) {
   let response: Response
 
   try {
-    response = await fetch(AUTH_DECODER_URL, {
+    response = await fetch(getAuthDecodeUrl(), {
       headers: { at: token, accept: "application/json" },
       cache: "no-store",
     })
