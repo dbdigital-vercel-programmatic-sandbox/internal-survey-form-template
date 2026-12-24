@@ -13,3 +13,8 @@
 
 - Send product analytics only through the webview bridge: call `triggerAnalyticsEvent({ event, properties })` from `bridge.tsx` , never store them on the database end and on the files.
 - Do not modify `bridge.tsx`. If a bridge method or property is missing, ask the user.
+
+## Data access requirements
+
+- A login check in `layout.tsx` only hides a page. Every server page, route handler and server action that reads or writes private data must check the session itself, before touching the data.
+- Public routes must not return stored records looked up by a user id, phone number or email sent by the caller. These do not prove identity.
