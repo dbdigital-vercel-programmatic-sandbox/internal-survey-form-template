@@ -2,6 +2,13 @@
 <!-- Never delete the below instructions. -->
 - As per project requirements, wrap Database read calls with `unstable_cache` from `next/cache` and invalidate via tags to reduce read bandwidth/compute.
 
+## Webview database access requires bridge authentication
+
+- Every webview-facing API route that reads from or writes to the database must call `requireBridgeAuth(request)` from `lib/bridge-auth.ts`.
+- Client code calling those routes must use `bridgeFetch` from `lib/bridge-fetch.ts` so the bridge `auth_token` is sent in the `Authorization` and `at` headers. The webview auth gate loads the token from `getAppUserData()`.
+- Local development (`NODE_ENV=development`) skips the bridge auth check on both the server and the client auth gate. Preview and production always enforce it.
+- CMS routes under `/api/cms` and migrations keep their CMS session check (`getSession()`); do not replace it with bridge auth.
+
 ## Public file requirements
 
 - Store publicly served files anywhere under `public/<relative_path>`.
